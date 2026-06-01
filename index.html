@@ -1,0 +1,2029 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title> 拖曳式行程表｜多版本共編 </title>
+  <style>
+    :root {
+      --bg: #eef7fb;
+      --card: #ffffff;
+      --text: #172033;
+      --muted: #667085;
+      --line: #e4e7ec;
+      --soft: #f8fafc;
+      --primary: #0f172a;
+      --primary-2: #1e293b;
+      --sky: #e0f2fe;
+      --sky-text: #0369a1;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      --slot-height: 8px; /* 5 分鐘仍是一格，但視覺上只顯示每小時主線 */
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: linear-gradient(180deg, #e0f2fe 0%, #ffffff 42%, #f1f5f9 100%);
+      color: var(--text);
+    }
+
+    button, input, select { font: inherit; }
+
+    .page {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero, .pool, .tips-card {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero {
+      padding: 24px;
+      margin-bottom: 18px;
+    }
+
+    .hero-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--sky);
+      color: var(--sky-text);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    h1 {
+      margin: 12px 0 8px;
+      font-size: clamp(26px, 4vw, 42px);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      margin: 0;
+      max-width: 920px;
+      color: var(--muted);
+      line-height: 1.75;
+      font-size: 15px;
+    }
+
+    .actions, .toolbar, .filters, .plan-tabs {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: white;
+      color: var(--text);
+      border-radius: 14px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 800;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .btn:hover { background: #f8fafc; }
+    .btn.primary {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+    .btn.primary:hover { background: var(--primary-2); }
+    .btn.danger {
+      color: #be123c;
+      border-color: #fecdd3;
+      background: #fff1f2;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 14px;
+      margin: 18px 0;
+    }
+
+    .control-card {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+    }
+
+    .control-card h2 {
+      margin: 0 0 10px;
+      font-size: 17px;
+    }
+
+    .plan-tab {
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: #475569;
+      border-radius: 999px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .plan-tab.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    .date-inputs {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: end;
+    }
+
+    .field {
+      display: grid;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .field input, .field select {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 9px 10px;
+      min-width: 150px;
+      background: white;
+    }
+
+    .planner-wrap {
+      overflow-x: auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      box-shadow: var(--shadow);
+    }
+
+    .planner-grid {
+      display: grid;
+      min-width: 980px;
+      position: relative;
+    }
+
+    .cell {
+      border-right: 1px solid var(--line);
+      border-bottom: 0;
+      min-height: var(--slot-height);
+      padding: 0;
+      background: white;
+    }
+
+    .cell.drop-hover {
+      background: #e0f2fe;
+      outline: 2px dashed #38bdf8;
+      outline-offset: -5px;
+    }
+
+    .time-cell, .day-head, .corner-cell {
+      background: #f8fafc;
+      font-weight: 800;
+    }
+
+    .corner-cell {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .time-cell {
+      position: sticky;
+      left: 0;
+      z-index: 9;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 8px;
+      background: #f8fafc;
+    }
+
+    .time-cell.hour-label {
+      border-top: 1px solid #cbd5e1;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+    }
+
+    .day-head {
+      padding: 12px;
+      min-height: 72px;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: #f8fafc;
+    }
+
+    .day-label {
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .day-title {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      line-height: 1.4;
+    }
+
+    .scheduled-event {
+      z-index: 20;
+      margin: 2px 6px;
+      background: white;
+      border: 1px solid rgba(226, 232, 240, 0.98);
+      border-radius: 14px;
+      padding: 9px 9px 16px;
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.13);
+      cursor: grab;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+      min-height: 42px;
+    }
+
+    .scheduled-event:active, .attraction-card:active { cursor: grabbing; }
+
+    .event-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+
+    .event-title {
+      font-size: 12px;
+      font-weight: 850;
+      line-height: 1.35;
+      padding-right: 20px;
+    }
+
+    .event-time {
+      margin-top: 6px;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .remove-event {
+      position: absolute;
+      right: 7px;
+      top: 7px;
+      border: 0;
+      background: #f1f5f9;
+      color: #64748b;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .scheduled-event:hover .remove-event { display: inline-flex; align-items: center; justify-content: center; }
+
+    .resize-handle {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 14px;
+      cursor: ns-resize;
+      background: linear-gradient(180deg, transparent, rgba(15, 23, 42, 0.08));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    .pool {
+      margin-top: 20px;
+      padding: 22px;
+    }
+
+    .pool-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .pool h2 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+    .pool p { margin: 0; color: var(--muted); line-height: 1.6; font-size: 14px; }
+
+    .filter-btn {
+      border: 0;
+      background: #f1f5f9;
+      color: #475569;
+      border-radius: 999px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .filter-btn.active { background: var(--primary); color: white; }
+
+    .custom-attraction-panel {
+      margin: 16px 0 18px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: #f8fafc;
+      padding: 16px;
+    }
+
+    .custom-attraction-panel h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+    }
+
+    .custom-form {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr 0.6fr 1fr 1fr;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .category-manager {
+      display: grid;
+      grid-template-columns: 1fr 110px auto;
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .category-manager .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .direct-add-row {
+      display: grid;
+      grid-template-columns: auto 1fr 1fr;
+      gap: 10px;
+      align-items: end;
+      grid-column: 1 / -2;
+      padding: 10px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 14px;
+      background: white;
+    }
+
+    .checkbox-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .checkbox-field input { width: auto; }
+
+    .custom-category-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 10px;
+    }
+
+    .custom-category-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: white;
+      padding: 6px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+    }
+
+    .custom-category-pill button {
+      border: 0;
+      background: #fee2e2;
+      color: #b91c1c;
+      border-radius: 999px;
+      cursor: pointer;
+      width: 18px;
+      height: 18px;
+      line-height: 18px;
+      padding: 0;
+      font-weight: 900;
+    }
+
+    .custom-form .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .custom-form .field.full {
+      grid-column: 1 / -2;
+    }
+
+    .custom-form label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .custom-form input,
+    .custom-form select,
+    .custom-form textarea,
+    .category-manager input,
+    .category-manager select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: white;
+      padding: 9px 10px;
+      color: var(--text);
+      outline: none;
+    }
+
+
+
+    .duration-pair {
+      display: grid;
+      grid-template-columns: minmax(64px, 1fr) auto minmax(76px, 1fr) auto;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .duration-pair input,
+    .duration-pair select {
+      min-width: 0;
+    }
+
+    .duration-unit {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .custom-form textarea {
+      min-height: 42px;
+      resize: vertical;
+    }
+
+    .custom-hint {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .custom-mark {
+      margin-left: 6px;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+
+
+    .slot.hour-line {
+      border-top: 1px solid #cbd5e1;
+    }
+
+    .slot {
+      border-bottom: 0;
+    }
+
+    .time-cell.minor {
+      display: none;
+    }
+
+    .quick-add-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
+      margin-top: 12px;
+      align-items: center;
+    }
+
+    .quick-add-controls select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 7px 8px;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12px;
+    }
+
+    .quick-add-btn, .edit-note-btn {
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 10px;
+      padding: 7px 9px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .quick-add-btn:hover, .edit-note-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .card-actions-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .delete-attraction-btn {
+      margin-top: 10px;
+      border: 1px solid #fecaca;
+      background: #fff1f2;
+      color: #be123c;
+      border-radius: 12px;
+      padding: 7px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .attraction-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .attraction-card {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: white;
+      padding: 16px;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05);
+      cursor: grab;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .attraction-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(15, 23, 42, 0.09);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 999px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1px solid transparent;
+    }
+
+    .badge.city { background: #f1f5f9; color: #334155; border-color: #e2e8f0; }
+    .badge.ocean { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+    .badge.culture { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+    .badge.shopping { background: #f3e8ff; color: #7e22ce; border-color: #e9d5ff; }
+    .badge.rainy { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+    .badge.transit { background: #ffe4e6; color: #be123c; border-color: #fecdd3; }
+    .badge.food { background: #ffedd5; color: #c2410c; border-color: #fed7aa; }
+    .badge.hotel { background: #ede9fe; color: #6d28d9; border-color: #ddd6fe; }
+
+    .info-btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: #475569;
+      border-radius: 999px;
+      width: 34px;
+      height: 34px;
+      cursor: pointer;
+      font-weight: 900;
+    }
+
+    .attraction-title {
+      margin: 12px 0 8px;
+      font-size: 15px;
+      line-height: 1.35;
+      font-weight: 900;
+    }
+
+    .attraction-detail {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .note-preview {
+      margin-top: 10px;
+      color: #667085;
+      font-size: 12px;
+      line-height: 1.55;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .tips {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .tips-card { padding: 18px; }
+    .tips-card h3 { margin: 0 0 8px; font-size: 16px; }
+    .tips-card p { margin: 0; color: var(--muted); line-height: 1.7; font-size: 14px; }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.46);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-backdrop.show { display: flex; }
+
+    .modal {
+      width: min(560px, 100%);
+      background: white;
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: 0 24px 80px rgba(15, 23, 42, 0.25);
+      animation: pop 0.18s ease-out;
+    }
+
+    @keyframes pop {
+      from { transform: translateY(14px) scale(0.98); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .modal h2 {
+      margin: 12px 0 0;
+      font-size: 26px;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .close-btn {
+      border: 0;
+      background: #f1f5f9;
+      color: #475569;
+      border-radius: 999px;
+      width: 38px;
+      height: 38px;
+      cursor: pointer;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .modal-info {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      background: #f8fafc;
+      border-radius: 18px;
+      padding: 14px;
+      color: #475569;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .modal-info b { color: var(--text); }
+    .modal-note { margin-top: 16px; line-height: 1.8; color: #475569; }
+    .modal-note h3 { margin: 0 0 6px; color: var(--text); font-size: 15px; }
+
+    .status {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 1100px) {
+      .controls { grid-template-columns: 1fr; }
+      .attraction-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .tips { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      .page { padding: 14px; }
+      .hero, .pool { padding: 18px; border-radius: 22px; }
+      .attraction-grid { grid-template-columns: 1fr; }
+      .modal-info { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-row">
+        <div>
+          <div class="tag">📅 Trip Planner</div>
+          <h1>拖曳式行程表</h1>
+          <p class="subtitle">
+            支援多人 Firebase 同步、多套行程排法、自訂日期、餐廳分類，以及可拉長／縮短的行程卡。下方景點卡拖曳到表格後，可用卡片底部把手調整時長；也可直接在選項池選日期與時間後加入。
+          </p>
+          <div class="status" id="saveStatus">行程會同步到 Firebase Firestore。</div>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="resetBtn">重置目前行程</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="control-card">
+        <h2>行程版本</h2>
+        <div class="plan-tabs" id="planTabs"></div>
+        <div class="toolbar" style="margin-top: 12px;">
+          <button class="btn" id="addPlanBtn">新增行程版本</button>
+          <button class="btn" id="duplicatePlanBtn">複製目前版本</button>
+          <button class="btn danger" id="deletePlanBtn">刪除目前版本</button>
+        </div>
+      </div>
+      <div class="control-card">
+        <h2>日期設定</h2>
+        <div class="date-inputs">
+          <div class="field">
+            <label for="startDateInput">開始日期</label>
+            <input type="date" id="startDateInput" value="2026-05-04" />
+          </div>
+          <div class="field">
+            <label for="endDateInput">結束日期</label>
+            <input type="date" id="endDateInput" value="2026-05-08" />
+          </div>
+          <button class="btn" id="applyDatesBtn">套用日期</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="planner-wrap">
+      <div class="planner-grid" id="plannerGrid"></div>
+    </section>
+
+    <section class="pool">
+      <div class="pool-head">
+        <div>
+          <h2>景點／餐廳／交通選項池</h2>
+          <p>拖曳卡片到上方表格；點擊資訊圖示可看備註。排到表格後，雙擊卡片也能看備註。</p>
+        </div>
+        <div class="filters" id="filters"></div>
+      </div>
+      <div class="custom-attraction-panel">
+        <h3>分類與選項管理</h3>
+        <div class="category-manager">
+          <div class="field">
+            <label for="newCategoryNameInput">新增分類名稱</label>
+            <input id="newCategoryNameInput" type="text" placeholder="例如：咖啡廳、購物備案、夜景" />
+          </div>
+          <div class="field">
+            <label for="newCategoryIconInput">分類圖示</label>
+            <input id="newCategoryIconInput" type="text" maxlength="4" placeholder="☕" />
+          </div>
+          <button class="btn" id="addCategoryBtn">新增分類</button>
+        </div>
+        <div class="custom-category-list" id="customCategoryList"></div>
+
+        <h3>新增景點／餐廳／備案</h3>
+        <div class="custom-form">
+          <div class="field">
+            <label for="newTitleInput">名稱 *</label>
+            <input id="newTitleInput" type="text" placeholder="例如：豬肉蛋飯糰、某某咖啡廳" />
+          </div>
+          <div class="field">
+            <label for="newCategoryInput">分類</label>
+            <select id="newCategoryInput"></select>
+          </div>
+          <div class="field duration-field">
+            <label>時長</label>
+            <div class="duration-pair">
+              <input id="newDurationHourInput" type="number" min="0" max="16" step="1" value="2" aria-label="時長小時" />
+              <span class="duration-unit">hr</span>
+              <select id="newDurationMinuteInput" aria-label="時長分鐘">
+                <option value="0">00</option>
+                <option value="5">05</option>
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="20">20</option>
+                <option value="25">25</option>
+                <option value="30">30</option>
+                <option value="35">35</option>
+                <option value="40">40</option>
+                <option value="45">45</option>
+                <option value="50">50</option>
+                <option value="55">55</option>
+              </select>
+              <span class="duration-unit">min</span>
+            </div>
+          </div>
+          <div class="direct-add-row">
+            <label class="checkbox-field" for="addDirectlyCheckbox">
+              <input id="addDirectlyCheckbox" type="checkbox" />
+              新增後直接加入行程表
+            </label>
+            <div class="field">
+              <label for="newScheduleDaySelect">加入日期</label>
+              <select id="newScheduleDaySelect"></select>
+            </div>
+            <div class="field">
+              <label for="newScheduleTimeSelect">加入時間</label>
+              <select id="newScheduleTimeSelect"></select>
+            </div>
+          </div>
+          <div class="field full">
+            <label for="newNoteInput">備註／地點描述</label>
+            <textarea id="newNoteInput" placeholder="交通方式、想吃的品項、訂位資訊、替代方案等"></textarea>
+          </div>
+          <button class="btn primary" id="addAttractionBtn">新增到選項池</button>
+        </div>
+        <div class="custom-hint">時長可用小時＋分鐘設定，例如 1 hr 15 min。勾選「新增後直接加入行程表」後可指定日期和時間，省去再拖曳一次。新增分類、選項與行程都會同步到 Firebase。</div>
+      </div>
+      <div class="attraction-grid" id="attractionGrid"></div>
+    </section>
+
+    <section class="tips">
+      <div class="tips-card">
+        <h3>時間長度調整</h3>
+        <p>拖到表格後，拉卡片底部的灰色把手即可調整時長。時間刻度為 5 分鐘；拖曳卡片底部把手可用 5 分鐘為單位調整時長。</p>
+      </div>
+      <div class="tips-card">
+        <h3>多版本行程</h3>
+        <p>可保留「原本行程」與「雨天備案」兩套版本。切換版本後，所有修改會同步到同一個 Firebase trip。</p>
+      </div>
+      <div class="tips-card">
+        <h3>目前固定資訊</h3>
+        <p>可自訂日期、景點、餐廳、交通與備案。新增後可拖曳到上方行程表。</p>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div>
+          <span id="modalBadge" class="badge"></span>
+          <h2 id="modalTitle"></h2>
+        </div>
+        <button class="close-btn" id="modalClose">×</button>
+      </div>
+      <div class="modal-info">
+        <div><b>建議日期：</b><span id="modalDay"></span></div>
+        <div><b>建議時間：</b><span id="modalTime"></span></div>
+        <div><b>預估長度：</b><span id="modalDuration"></span></div>
+        <div><b>類型：</b><span id="modalCategory"></span></div>
+      </div>
+      <div class="modal-note">
+        <h3>備註</h3>
+        <div id="modalNote"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAldQY0BYGHsEEC99rS7iAaeCPQMKouK5g",
+      authDomain: "trip-planner-7553f.firebaseapp.com",
+      projectId: "trip-planner-7553f",
+      storageBucket: "trip-planner-7553f.firebasestorage.app",
+      messagingSenderId: "730221922199",
+      appId: "1:730221922199:web:7a3b8fb607437f44cc66d2",
+      measurementId: "G-3FTMS01JY9"
+    };
+
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const params = new URLSearchParams(window.location.search);
+
+    let tripId = params.get("trip") || "default-trip";
+    if (!/^[a-zA-Z0-9_-]{4,40}$/.test(tripId)) tripId = "okinawa-2026";
+    const tripRef = doc(db, "trips", tripId);
+
+    const TIME_START_MIN = 7 * 60;
+    const TIME_END_MIN = 23 * 60;
+    const SLOT_MINUTES = 5;
+    const SLOT_HEIGHT = 8;
+    const TIME_SLOTS = Array.from(
+      { length: Math.floor((TIME_END_MIN - TIME_START_MIN) / SLOT_MINUTES) },
+      (_, i) => TIME_START_MIN + i * SLOT_MINUTES
+    );
+    const HOURS = Array.from({ length: 17 }, (_, i) => i + 7); // 保留給部分舊資料和表單上限參考
+
+    function normalizeMinute(value) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return TIME_START_MIN;
+      const rounded = Math.round(n / SLOT_MINUTES) * SLOT_MINUTES;
+      return Math.min(Math.max(rounded, TIME_START_MIN), TIME_END_MIN - SLOT_MINUTES);
+    }
+
+    function formatTime(minute) {
+      const h = Math.floor(minute / 60);
+      const m = minute % 60;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
+
+    function durationToLabel(minutes) {
+      if (minutes % 60 === 0) return `${minutes / 60} hr`;
+      return `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
+    }
+
+    function readNewDurationMinutes() {
+      const hours = Math.max(0, Math.min(16, Math.floor(Number(newDurationHourInput.value) || 0)));
+      const minutes = Math.max(0, Math.min(55, Math.round((Number(newDurationMinuteInput.value) || 0) / SLOT_MINUTES) * SLOT_MINUTES));
+      const total = hours * 60 + minutes;
+      return Math.max(SLOT_MINUTES, Math.min(TIME_END_MIN - TIME_START_MIN, total));
+    }
+
+    function getItemDurationMinutes(item) {
+      if (Number.isFinite(Number(item?.durationMinutes))) {
+        return Math.max(SLOT_MINUTES, Math.round(Number(item.durationMinutes) / SLOT_MINUTES) * SLOT_MINUTES);
+      }
+      return Math.max(SLOT_MINUTES, Math.round((Number(item?.duration) || 1) * 60 / SLOT_MINUTES) * SLOT_MINUTES);
+    }
+
+    function getEventStartMinute(event) {
+      if (Number.isFinite(Number(event.startMinute))) return normalizeMinute(Number(event.startMinute));
+      return normalizeMinute((Number(event.hour) || 0) * 60 + (Number(event.minute) || 0));
+    }
+
+    function getEventDurationMinutes(event, item) {
+      if (Number.isFinite(Number(event.durationMinutes))) {
+        return Math.max(SLOT_MINUTES, Math.round(Number(event.durationMinutes) / SLOT_MINUTES) * SLOT_MINUTES);
+      }
+      return getItemDurationMinutes({ duration: event.duration || item?.duration || 1 });
+    }
+
+    function makeDays(start = "2026-05-04", end = "2026-05-08") {
+      const out = [];
+      const startDate = parseDate(start);
+      const endDate = parseDate(end);
+      if (!startDate || !endDate || startDate > endDate) return makeDays("2026-05-04", "2026-05-08");
+
+      const maxDays = 14;
+      let d = new Date(startDate);
+      while (d <= endDate && out.length < maxDays) {
+        const id = toDateId(d);
+        out.push({
+          id,
+          label: `${d.getMonth() + 1}/${d.getDate()}`,
+          title: getDefaultDayTitle(id)
+        });
+        d.setDate(d.getDate() + 1);
+      }
+      return out;
+    }
+
+    function parseDate(str) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+      if (!m) return null;
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+
+    function toDateId(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function getDefaultDayTitle(id) {
+      const map = {
+      };
+      return map[id] || "自訂日期";
+    }
+
+    const BASE_CATEGORIES = {
+      all: "全部",
+      city: "市區",
+      ocean: "海景",
+      culture: "文化",
+      shopping: "購物",
+      rainy: "雨天備案",
+      transit: "交通",
+      hotel: "住宿",
+      food: "餐廳",
+    };
+
+    const BASE_CATEGORY_ICON = {
+      city: "📍",
+      ocean: "🌊",
+      culture: "🏯",
+      shopping: "🛍️",
+      rainy: "☔",
+      transit: "✈️",
+      hotel: "🏨",
+      food: "🍽️",
+    };
+
+    let CATEGORIES = { ...BASE_CATEGORIES };
+    let CATEGORY_ICON = { ...BASE_CATEGORY_ICON };
+
+    function refreshCategoryMap() {
+      CATEGORIES = { ...BASE_CATEGORIES };
+      CATEGORY_ICON = { ...BASE_CATEGORY_ICON };
+      customCategories.forEach(cat => {
+        if (!cat || !cat.id || !cat.label) return;
+        CATEGORIES[cat.id] = cat.label;
+        CATEGORY_ICON[cat.id] = cat.icon || "🏷️";
+      });
+    }
+
+    const DEFAULT_ATTRACTIONS = [];
+
+    let customCategories = [];
+    let customAttractions = [];
+    let attractionOverrides = {};
+
+    function applyAttractionOverride(item) {
+      return { ...item, ...(attractionOverrides[item.id] || {}) };
+    }
+
+    function getAllAttractions() {
+      return [
+        ...DEFAULT_ATTRACTIONS.map(applyAttractionOverride),
+        ...customAttractions.map(applyAttractionOverride)
+      ];
+    }
+
+    async function updateAttractionDescription(attractionId) {
+      const item = getAttraction(attractionId);
+      if (!item) return;
+      const nextNote = prompt(`編輯「${item.title}」的地點描述：`, item.note || "");
+      if (nextNote === null) return;
+      const trimmed = nextNote.trim();
+      if (!trimmed) {
+        alert("描述不可為空。若要刪除內容，請改成簡短備註。");
+        return;
+      }
+
+      const prevCustomAttractions = structuredClone(customAttractions);
+      const prevAttractionOverrides = structuredClone(attractionOverrides);
+
+      if (item.isCustom) {
+        customAttractions = customAttractions.map(x => x.id === attractionId ? { ...x, note: trimmed } : x);
+      } else {
+        attractionOverrides[attractionId] = { ...(attractionOverrides[attractionId] || {}), note: trimmed };
+      }
+
+      renderAll();
+      try {
+        await saveState();
+      } catch (err) {
+        console.error("Description save failed", err);
+        customAttractions = prevCustomAttractions;
+        attractionOverrides = prevAttractionOverrides;
+        renderAll();
+        saveStatus.textContent = "描述更新失敗：請檢查 Firebase Rules 或 Console 錯誤。";
+      }
+    }
+
+    function createAttractionId(title) {
+      const base = String(title || "custom")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9一-龥]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 30) || "custom";
+      return `custom-${Date.now().toString(36)}-${base}`;
+    }
+
+    const DEFAULT_DAYS = makeDays("2026-05-04", "2026-05-08");
+
+    const DEFAULT_PLANS = {
+      main: {
+        name: "主要行程",
+        events: []
+      },
+      backup: {
+        name: "備案行程",
+        events: []
+      }
+    };
+
+    let days = structuredClone(DEFAULT_DAYS);
+    let plans = structuredClone(DEFAULT_PLANS);
+    let activePlanId = "main";
+    let activeFilter = "all";
+    let isApplyingRemote = false;
+
+    const plannerGrid = document.getElementById("plannerGrid");
+    const attractionGrid = document.getElementById("attractionGrid");
+    const filtersEl = document.getElementById("filters");
+    const planTabsEl = document.getElementById("planTabs");
+    const resetBtn = document.getElementById("resetBtn");
+    const addPlanBtn = document.getElementById("addPlanBtn");
+    const duplicatePlanBtn = document.getElementById("duplicatePlanBtn");
+    const deletePlanBtn = document.getElementById("deletePlanBtn");
+    const applyDatesBtn = document.getElementById("applyDatesBtn");
+    const startDateInput = document.getElementById("startDateInput");
+    const endDateInput = document.getElementById("endDateInput");
+    const saveStatus = document.getElementById("saveStatus");
+    const newCategoryNameInput = document.getElementById("newCategoryNameInput");
+    const newCategoryIconInput = document.getElementById("newCategoryIconInput");
+    const addCategoryBtn = document.getElementById("addCategoryBtn");
+    const customCategoryList = document.getElementById("customCategoryList");
+    const newTitleInput = document.getElementById("newTitleInput");
+    const newCategoryInput = document.getElementById("newCategoryInput");
+    const newDurationHourInput = document.getElementById("newDurationHourInput");
+    const newDurationMinuteInput = document.getElementById("newDurationMinuteInput");
+    const addDirectlyCheckbox = document.getElementById("addDirectlyCheckbox");
+    const newScheduleDaySelect = document.getElementById("newScheduleDaySelect");
+    const newScheduleTimeSelect = document.getElementById("newScheduleTimeSelect");
+    const newNoteInput = document.getElementById("newNoteInput");
+    const addAttractionBtn = document.getElementById("addAttractionBtn");
+
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const modalClose = document.getElementById("modalClose");
+    const modalBadge = document.getElementById("modalBadge");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalDay = document.getElementById("modalDay");
+    const modalTime = document.getElementById("modalTime");
+    const modalDuration = document.getElementById("modalDuration");
+    const modalCategory = document.getElementById("modalCategory");
+    const modalNote = document.getElementById("modalNote");
+
+    function getAttraction(id) {
+      return getAllAttractions().find(item => item.id === id);
+    }
+
+    function getActivePlan() {
+      if (!plans[activePlanId]) activePlanId = Object.keys(plans)[0] || "main";
+      if (!plans[activePlanId]) plans[activePlanId] = structuredClone(DEFAULT_PLANS.main);
+      return plans[activePlanId];
+    }
+
+    function getActiveEvents() {
+      return getActivePlan().events || [];
+    }
+
+    function setActiveEvents(nextEvents) {
+      getActivePlan().events = nextEvents;
+    }
+
+    function stripUndefined(value) {
+      if (Array.isArray(value)) {
+        return value
+          .map(item => stripUndefined(item))
+          .filter(item => item !== undefined);
+      }
+
+      if (value && typeof value === "object") {
+        const out = {};
+        Object.entries(value).forEach(([key, item]) => {
+          const cleaned = stripUndefined(item);
+          if (cleaned !== undefined) out[key] = cleaned;
+        });
+        return out;
+      }
+
+      if (value === undefined || typeof value === "function") return undefined;
+      return value;
+    }
+
+    function makeFirestorePayload(updatedBy = "anonymous") {
+      return stripUndefined({
+        days,
+        plans,
+        activePlanId,
+        customCategories,
+        customAttractions,
+        attractionOverrides,
+        updatedBy
+      });
+    }
+
+    async function saveState() {
+      if (isApplyingRemote) return;
+
+      // Use overwrite instead of merge so old schema fields such as events/includeMay9
+      // do not remain in the Firestore document and break security rules.
+      const payload = makeFirestorePayload("anonymous");
+      await setDoc(tripRef, {
+        ...payload,
+        updatedAt: serverTimestamp()
+      });
+
+      saveStatus.textContent = `已同步到雲端 Trip ID：${tripId}`;
+      clearTimeout(saveState.timer);
+      saveState.timer = setTimeout(() => {
+        saveStatus.textContent = `目前共用行程：${tripId}｜目前版本：${getActivePlan().name}`;
+      }, 1800);
+    }
+
+    async function initRemoteState() {
+      const snap = await getDoc(tripRef);
+
+      if (!snap.exists()) {
+        await setDoc(tripRef, {
+          ...makeFirestorePayload("initial"),
+          updatedAt: serverTimestamp()
+        });
+      }
+
+      onSnapshot(tripRef, snapshot => {
+        if (!snapshot.exists()) return;
+        const data = snapshot.data();
+
+        isApplyingRemote = true;
+
+        if (Array.isArray(data.days) && data.days.length > 0) days = data.days;
+        if (Array.isArray(data.customCategories)) customCategories = data.customCategories;
+        refreshCategoryMap();
+        if (Array.isArray(data.customAttractions)) customAttractions = data.customAttractions;
+        if (data.attractionOverrides && typeof data.attractionOverrides === "object") attractionOverrides = data.attractionOverrides;
+        if (data.plans && typeof data.plans === "object") {
+          plans = data.plans;
+        } else if (Array.isArray(data.events)) {
+          // 舊版資料自動遷移
+          plans = structuredClone(DEFAULT_PLANS);
+          plans.main.events = data.events.map(event => ({
+            ...event,
+            duration: event.duration || getAttraction(event.attractionId)?.duration || 1
+          }));
+        }
+
+        if (typeof data.activePlanId === "string" && plans[data.activePlanId]) {
+          activePlanId = data.activePlanId;
+        }
+
+        const first = days[0]?.id || "2026-05-04";
+        const last = days[days.length - 1]?.id || "2026-05-08";
+        startDateInput.value = first;
+        endDateInput.value = last;
+
+        renderAll();
+        saveStatus.textContent = `目前共用行程：${tripId}｜目前版本：${getActivePlan().name}`;
+        isApplyingRemote = false;
+      }, error => {
+        console.error(error);
+        saveStatus.textContent = `Firebase 同步失敗：${error.message}`;
+      });
+    }
+
+    function makeBadge(category) {
+      return `<span class="badge ${category}">${CATEGORY_ICON[category] || "•"} ${CATEGORIES[category]}</span>`;
+    }
+
+    function renderPlanTabs() {
+      planTabsEl.innerHTML = "";
+      Object.entries(plans).forEach(([id, plan]) => {
+        const btn = document.createElement("button");
+        btn.className = `plan-tab ${activePlanId === id ? "active" : ""}`;
+        btn.textContent = plan.name || id;
+        btn.addEventListener("click", () => {
+          activePlanId = id;
+          renderAll();
+          saveState();
+        });
+        planTabsEl.appendChild(btn);
+      });
+    }
+
+    function renderCategorySelect() {
+      if (!newCategoryInput) return;
+      const current = newCategoryInput.value || "food";
+      newCategoryInput.innerHTML = "";
+      Object.entries(CATEGORIES)
+        .filter(([key]) => key !== "all")
+        .forEach(([key, label]) => {
+          const option = document.createElement("option");
+          option.value = key;
+          option.textContent = `${CATEGORY_ICON[key] || "🏷️"} ${label}`;
+          if (key === current || (!current && key === "food")) option.selected = true;
+          newCategoryInput.appendChild(option);
+        });
+    }
+
+    function renderScheduleSelects() {
+      if (!newScheduleDaySelect || !newScheduleTimeSelect) return;
+      const currentDay = newScheduleDaySelect.value || days[0]?.id;
+      const currentTime = Number(newScheduleTimeSelect.value || TIME_START_MIN);
+      newScheduleDaySelect.innerHTML = renderDayOptions(currentDay);
+      newScheduleTimeSelect.innerHTML = renderTimeOptions(currentTime);
+    }
+
+    function renderCustomCategoryList() {
+      if (!customCategoryList) return;
+      customCategoryList.innerHTML = "";
+      if (customCategories.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "custom-hint";
+        empty.textContent = "目前沒有自訂分類。";
+        customCategoryList.appendChild(empty);
+        return;
+      }
+      customCategories.forEach(cat => {
+        const pill = document.createElement("span");
+        pill.className = "custom-category-pill";
+        pill.innerHTML = `<span>${escapeHtml(cat.icon || "🏷️")} ${escapeHtml(cat.label)}</span><button type="button" title="刪除此分類">×</button>`;
+        const btn = pill.querySelector("button");
+        btn.addEventListener("click", () => deleteCustomCategory(cat.id));
+        customCategoryList.appendChild(pill);
+      });
+    }
+
+    function createCategoryId(label) {
+      return `cat-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 6)}`;
+    }
+
+    async function addCustomCategory() {
+      const label = newCategoryNameInput.value.trim();
+      if (!label) {
+        alert("請輸入分類名稱。");
+        newCategoryNameInput.focus();
+        return;
+      }
+      const duplicated = Object.values(CATEGORIES).some(x => String(x).trim() === label);
+      if (duplicated) {
+        alert("此分類名稱已存在。");
+        return;
+      }
+      const icon = (newCategoryIconInput.value.trim() || "🏷️").slice(0, 4);
+      const cat = { id: createCategoryId(label), label, icon, isCustom: true };
+      customCategories.push(cat);
+      refreshCategoryMap();
+      newCategoryNameInput.value = "";
+      newCategoryIconInput.value = "";
+      activeFilter = cat.id;
+      renderAll();
+      try {
+        await saveState();
+      } catch (err) {
+        console.error("Category save failed", err);
+        customCategories = customCategories.filter(x => x.id !== cat.id);
+        refreshCategoryMap();
+        renderAll();
+        saveStatus.textContent = "分類新增失敗：請檢查 Firebase Rules 是否包含 customCategories。";
+      }
+    }
+
+    async function deleteCustomCategory(categoryId) {
+      const used = getAllAttractions().some(item => item.category === categoryId);
+      if (used) {
+        alert("此分類已被選項使用。請先把相關景點／餐廳改到其他分類或刪除該選項。避免行程分類遺失，暫不直接刪除。");
+        return;
+      }
+      if (!confirm("確定刪除此自訂分類？")) return;
+      const prev = structuredClone(customCategories);
+      customCategories = customCategories.filter(cat => cat.id !== categoryId);
+      if (activeFilter === categoryId) activeFilter = "all";
+      refreshCategoryMap();
+      renderAll();
+      try {
+        await saveState();
+      } catch (err) {
+        console.error("Category delete failed", err);
+        customCategories = prev;
+        refreshCategoryMap();
+        renderAll();
+        saveStatus.textContent = "分類刪除失敗：請檢查 Firebase Rules。";
+      }
+    }
+
+    function renderFilters() {
+      filtersEl.innerHTML = "";
+      Object.entries(CATEGORIES).forEach(([key, label]) => {
+        const btn = document.createElement("button");
+        btn.className = `filter-btn ${activeFilter === key ? "active" : ""}`;
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          activeFilter = key;
+          renderFilters();
+          renderAttractions();
+        });
+        filtersEl.appendChild(btn);
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    async function updateDayTitle(dayId) {
+      const target = days.find(day => day.id === dayId);
+      if (!target) return;
+      const previousTitle = target.title;
+      const nextTitle = prompt(`修改 ${target.label} 下方備註：`, target.title || "");
+      if (nextTitle === null) return;
+
+      target.title = nextTitle.trim() || "自訂日期";
+      renderAll();
+      try {
+        await saveState();
+      } catch (err) {
+        console.error("Day title save failed", err);
+        const rollbackTarget = days.find(day => day.id === dayId);
+        if (rollbackTarget) rollbackTarget.title = previousTitle;
+        renderAll();
+        saveStatus.textContent = "日期備註更新失敗：請檢查 Firebase Rules 或 Console 錯誤。";
+      }
+    }
+
+    function renderPlanner() {
+      const colCount = days.length;
+      plannerGrid.style.gridTemplateColumns = `88px repeat(${colCount}, minmax(170px, 1fr))`;
+      plannerGrid.style.gridTemplateRows = `72px repeat(${TIME_SLOTS.length}, var(--slot-height))`;
+      plannerGrid.style.minWidth = `${88 + colCount * 170}px`;
+      plannerGrid.innerHTML = "";
+
+      const corner = document.createElement("div");
+      corner.className = "cell corner-cell";
+      corner.style.gridColumn = "1";
+      corner.style.gridRow = "1";
+      corner.textContent = "Time";
+      plannerGrid.appendChild(corner);
+
+      days.forEach((day, dayIndex) => {
+        const head = document.createElement("div");
+        head.className = "day-head";
+        head.style.gridColumn = String(dayIndex + 2);
+        head.style.gridRow = "1";
+        head.innerHTML = `
+          <div class="day-label">${day.label}</div>
+          <div class="day-title-row">
+            <div class="day-title">${escapeHtml(day.title || "自訂日期")}</div>
+            <button class="edit-day-title-btn" type="button" title="修改日期備註">編輯</button>
+          </div>
+        `;
+        const editDayBtn = head.querySelector(".edit-day-title-btn");
+        editDayBtn.addEventListener("pointerdown", e => e.stopPropagation());
+        editDayBtn.addEventListener("mousedown", e => e.stopPropagation());
+        editDayBtn.addEventListener("click", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          updateDayTitle(day.id);
+        });
+        plannerGrid.appendChild(head);
+      });
+
+      for (let minute = TIME_START_MIN; minute < TIME_END_MIN; minute += 60) {
+        const slotIndex = Math.floor((minute - TIME_START_MIN) / SLOT_MINUTES);
+        const timeCell = document.createElement("div");
+        timeCell.className = "cell time-cell hour-label";
+        timeCell.style.gridColumn = "1";
+        timeCell.style.gridRow = `${slotIndex + 2} / span ${60 / SLOT_MINUTES}`;
+        timeCell.textContent = formatTime(minute);
+        plannerGrid.appendChild(timeCell);
+      }
+
+      TIME_SLOTS.forEach((minute, slotIndex) => {
+        const row = slotIndex + 2;
+        const isHour = minute % 60 === 0;
+
+        days.forEach((day, dayIndex) => {
+          const slot = document.createElement("div");
+          slot.className = `cell slot ${isHour ? "hour-line" : ""}`;
+          slot.style.gridColumn = String(dayIndex + 2);
+          slot.style.gridRow = String(row);
+          slot.dataset.day = day.id;
+          slot.dataset.startMinute = String(minute);
+
+          slot.addEventListener("dragover", e => {
+            e.preventDefault();
+            slot.classList.add("drop-hover");
+          });
+          slot.addEventListener("dragleave", () => slot.classList.remove("drop-hover"));
+          slot.addEventListener("drop", e => handleDrop(e, day.id, minute, slot));
+
+          plannerGrid.appendChild(slot);
+        });
+      });
+
+      getActiveEvents().forEach(event => {
+        const card = createScheduledEventCard(event);
+        if (card) plannerGrid.appendChild(card);
+      });
+    }
+
+    function createScheduledEventCard(event) {
+      const item = getAttraction(event.attractionId);
+      const dayIndex = days.findIndex(day => day.id === event.day);
+      if (!item || dayIndex < 0) return null;
+
+      const startMinute = getEventStartMinute(event);
+      const slotIndex = TIME_SLOTS.findIndex(minute => minute === startMinute);
+      if (slotIndex < 0) return null;
+
+      const durationMinutes = clampDurationMinutes(event, getEventDurationMinutes(event, item));
+      event.startMinute = startMinute;
+      event.hour = Math.floor(startMinute / 60);
+      event.minute = startMinute % 60;
+      event.durationMinutes = durationMinutes;
+      event.duration = durationMinutes / 60;
+
+      const span = Math.max(1, Math.round(durationMinutes / SLOT_MINUTES));
+      const card = document.createElement("div");
+      card.className = "scheduled-event";
+      card.draggable = true;
+      card.dataset.eventId = event.id;
+      card.style.gridColumn = String(dayIndex + 2);
+      card.style.gridRow = `${slotIndex + 2} / span ${span}`;
+
+      const endMinute = Math.min(startMinute + durationMinutes, TIME_END_MIN);
+      card.innerHTML = `
+        <button class="remove-event" title="移除">×</button>
+        <div class="event-meta">
+          <span>${CATEGORY_ICON[item.category]} ${CATEGORIES[item.category]}</span>
+          <span>${durationToLabel(durationMinutes)}</span>
+        </div>
+        <div class="event-title">${item.title}</div>
+        <div class="event-time">${formatTime(startMinute)}–${formatTime(endMinute)}</div>
+        <div class="resize-handle" title="上下拖曳調整時長，5 分鐘為一格">━</div>
+      `;
+
+      card.addEventListener("dragstart", e => {
+        e.dataTransfer.setData("text/plain", JSON.stringify({ type: "scheduled", eventId: event.id }));
+      });
+
+      card.addEventListener("dblclick", () => openModal(item));
+
+      const removeBtn = card.querySelector(".remove-event");
+      removeBtn.addEventListener("click", e => {
+        e.stopPropagation();
+        setActiveEvents(getActiveEvents().filter(x => x.id !== event.id));
+        saveState();
+        renderPlanner();
+      });
+
+      const handle = card.querySelector(".resize-handle");
+      handle.addEventListener("mousedown", e => {
+        e.preventDefault();
+        e.stopPropagation();
+        startResize(e, event.id, durationMinutes);
+      });
+
+      return card;
+    }
+
+    function clampDurationMinutes(event, durationMinutes) {
+      const startMinute = getEventStartMinute(event);
+      const max = Math.max(SLOT_MINUTES, TIME_END_MIN - startMinute);
+      const rounded = Math.round(Number(durationMinutes || SLOT_MINUTES) / SLOT_MINUTES) * SLOT_MINUTES;
+      return Math.min(Math.max(SLOT_MINUTES, rounded), max);
+    }
+
+    function startResize(e, eventId, originalDurationMinutes) {
+      const startY = e.clientY;
+      const events = getActiveEvents();
+      const target = events.find(x => x.id === eventId);
+      if (!target) return;
+
+      function onMouseUp(upEvent) {
+        const delta = upEvent.clientY - startY;
+        const changeMinutes = Math.round(delta / SLOT_HEIGHT) * SLOT_MINUTES;
+        target.durationMinutes = clampDurationMinutes(target, Number(originalDurationMinutes) + changeMinutes);
+        target.duration = target.durationMinutes / 60;
+        document.removeEventListener("mouseup", onMouseUp);
+        saveState();
+        renderPlanner();
+      }
+
+      document.addEventListener("mouseup", onMouseUp);
+    }
+
+    function renderDayOptions(selectedDay = days[0]?.id) {
+      return days.map(day => `<option value="${day.id}" ${day.id === selectedDay ? "selected" : ""}>${day.label}</option>`).join("");
+    }
+
+    function renderTimeOptions(selectedMinute = TIME_START_MIN) {
+      return TIME_SLOTS.map(minute => `<option value="${minute}" ${minute === selectedMinute ? "selected" : ""}>${formatTime(minute)}</option>`).join("");
+    }
+
+    function addAttractionToSchedule(attractionId, day, startMinute) {
+      const item = getAttraction(attractionId);
+      if (!item) return;
+      const targetDay = days.some(d => d.id === day) ? day : days[0]?.id;
+      if (!targetDay) return;
+      const normalizedStart = normalizeMinute(startMinute);
+      const event = {
+        id: `e-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        attractionId,
+        day: targetDay,
+        startMinute: normalizedStart,
+        hour: Math.floor(normalizedStart / 60),
+        minute: normalizedStart % 60,
+        durationMinutes: clampDurationMinutes({ startMinute: normalizedStart }, getItemDurationMinutes(item)),
+      };
+      event.duration = event.durationMinutes / 60;
+      setActiveEvents([...(getActiveEvents() || []), event]);
+      renderPlanner();
+      saveState().catch(err => {
+        console.error("Quick add save failed", err);
+        saveStatus.textContent = "加入失敗：請檢查 Firebase Rules 或 Console 錯誤。";
+      });
+    }
+
+    function renderAttractions() {
+      attractionGrid.innerHTML = "";
+      const visible = activeFilter === "all"
+        ? getAllAttractions()
+        : getAllAttractions().filter(item => item.category === activeFilter);
+
+      visible.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "attraction-card";
+        card.draggable = true;
+        const defaultMinute = TIME_START_MIN;
+        card.innerHTML = `
+          <div class="card-top">
+            <div>${makeBadge(item.category)}</div>
+            <button class="info-btn" title="查看備註">i</button>
+          </div>
+          <div class="attraction-title">${item.title}${item.isCustom ? '<span class="custom-mark">自訂</span>' : ''}</div>
+          <div class="attraction-detail">⏱ ${durationToLabel(getItemDurationMinutes(item))}　｜　${item.suggestedDay}</div>
+          <div class="note-preview">${item.note}</div>
+          <div class="quick-add-controls">
+            <select class="quick-day-select" title="選擇加入日期">${renderDayOptions()}</select>
+            <select class="quick-time-select" title="選擇加入時間">${renderTimeOptions(defaultMinute)}</select>
+            <button class="quick-add-btn" type="button">加入</button>
+          </div>
+          <div class="card-actions-row">
+            <button class="edit-note-btn" type="button">編輯描述</button>
+            ${item.isCustom ? '<button class="delete-attraction-btn" type="button">刪除此自訂選項</button>' : ''}
+          </div>
+        `;
+
+        card.addEventListener("dragstart", e => {
+          if (e.target.closest && e.target.closest(".quick-add-controls")) {
+            e.preventDefault();
+            return;
+          }
+          e.dataTransfer.setData("text/plain", JSON.stringify({ type: "attraction", attractionId: item.id }));
+        });
+
+        card.querySelector(".info-btn").addEventListener("click", e => {
+          e.stopPropagation();
+          openModal(item);
+        });
+
+        const editNoteBtn = card.querySelector(".edit-note-btn");
+        editNoteBtn.addEventListener("pointerdown", e => {
+          e.stopPropagation();
+          card.draggable = false;
+        });
+        editNoteBtn.addEventListener("mousedown", e => e.stopPropagation());
+        editNoteBtn.addEventListener("mouseup", () => { card.draggable = true; });
+        editNoteBtn.addEventListener("click", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          card.draggable = true;
+          updateAttractionDescription(item.id);
+        });
+
+        const cardActionsRow = card.querySelector(".card-actions-row");
+        cardActionsRow.addEventListener("pointerdown", e => {
+          e.stopPropagation();
+          card.draggable = false;
+        });
+        cardActionsRow.addEventListener("mousedown", e => e.stopPropagation());
+        cardActionsRow.addEventListener("mouseup", () => { card.draggable = true; });
+        cardActionsRow.addEventListener("mouseleave", () => { card.draggable = true; });
+
+        const quickControls = card.querySelector(".quick-add-controls");
+        quickControls.addEventListener("pointerdown", e => {
+          e.stopPropagation();
+          card.draggable = false;
+        });
+        quickControls.addEventListener("mousedown", e => e.stopPropagation());
+        quickControls.addEventListener("mouseup", () => { card.draggable = true; });
+        quickControls.addEventListener("mouseleave", () => { card.draggable = true; });
+
+        card.querySelector(".quick-add-btn").addEventListener("click", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          card.draggable = true;
+          const day = card.querySelector(".quick-day-select").value;
+          const startMinute = Number(card.querySelector(".quick-time-select").value);
+          addAttractionToSchedule(item.id, day, startMinute);
+        });
+
+        const deleteCustomBtn = card.querySelector(".delete-attraction-btn");
+        if (deleteCustomBtn) {
+          deleteCustomBtn.addEventListener("click", e => {
+            e.preventDefault();
+            e.stopPropagation();
+            card.draggable = true;
+            const used = Object.values(plans).some(plan => (plan.events || []).some(event => event.attractionId === item.id));
+            const msg = used
+              ? "這個自訂選項已經被排進行程。刪除後，相關行程卡也會一起移除。確定刪除？"
+              : "確定刪除此自訂選項？";
+            if (!confirm(msg)) return;
+            customAttractions = customAttractions.filter(x => x.id !== item.id);
+            delete attractionOverrides[item.id];
+            Object.values(plans).forEach(plan => {
+              plan.events = (plan.events || []).filter(event => event.attractionId !== item.id);
+            });
+            renderAll();
+            saveState();
+          });
+        }
+
+        card.addEventListener("dblclick", () => openModal(item));
+        attractionGrid.appendChild(card);
+      });
+    }
+
+    function handleDrop(e, day, startMinute, slot) {
+      e.preventDefault();
+      slot.classList.remove("drop-hover");
+      const raw = e.dataTransfer.getData("text/plain");
+      if (!raw) return;
+
+      try {
+        const data = JSON.parse(raw);
+        const currentEvents = getActiveEvents();
+        const normalizedStart = normalizeMinute(startMinute);
+
+        if (data.type === "attraction") {
+          const item = getAttraction(data.attractionId);
+          const durationMinutes = clampDurationMinutes({ startMinute: normalizedStart }, getItemDurationMinutes(item));
+          currentEvents.push({
+            id: `e-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+            attractionId: data.attractionId,
+            day,
+            startMinute: normalizedStart,
+            hour: Math.floor(normalizedStart / 60),
+            minute: normalizedStart % 60,
+            durationMinutes,
+            duration: durationMinutes / 60,
+          });
+        }
+
+        if (data.type === "scheduled") {
+          const target = currentEvents.find(event => event.id === data.eventId);
+          if (target) {
+            target.day = day;
+            target.startMinute = normalizedStart;
+            target.hour = Math.floor(normalizedStart / 60);
+            target.minute = normalizedStart % 60;
+            target.durationMinutes = clampDurationMinutes(target, getEventDurationMinutes(target, getAttraction(target.attractionId)));
+            target.duration = target.durationMinutes / 60;
+          }
+        }
+
+        saveState();
+        renderPlanner();
+      } catch (err) {
+        console.warn("Drop parse failed", err);
+      }
+    }
+
+    function openModal(item) {
+      modalBadge.className = `badge ${item.category}`;
+      modalBadge.textContent = `${CATEGORY_ICON[item.category]} ${CATEGORIES[item.category]}`;
+      modalTitle.textContent = item.title;
+      modalDay.textContent = item.suggestedDay;
+      modalTime.textContent = item.suggestedTime;
+      modalDuration.textContent = durationToLabel(getItemDurationMinutes(item));
+      modalCategory.textContent = CATEGORIES[item.category];
+      modalNote.textContent = item.note;
+      modalBackdrop.classList.add("show");
+    }
+
+    function closeModal() {
+      modalBackdrop.classList.remove("show");
+    }
+
+    function renderAll() {
+      refreshCategoryMap();
+      renderPlanTabs();
+      renderFilters();
+      renderCategorySelect();
+      renderScheduleSelects();
+      renderCustomCategoryList();
+      renderPlanner();
+      renderAttractions();
+    }
+
+    function createPlanId() {
+      return `plan-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 6)}`;
+    }
+
+    addPlanBtn.addEventListener("click", () => {
+      const name = prompt("請輸入新行程版本名稱：", "新行程");
+      if (!name) return;
+      const id = createPlanId();
+      plans[id] = { name, events: [] };
+      activePlanId = id;
+      renderAll();
+      saveState();
+    });
+
+    duplicatePlanBtn.addEventListener("click", () => {
+      const current = getActivePlan();
+      const name = prompt("請輸入複製後的版本名稱：", `${current.name} copy`);
+      if (!name) return;
+      const id = createPlanId();
+      plans[id] = {
+        name,
+        events: structuredClone(current.events || []).map(event => ({
+          ...event,
+          id: `e-${Date.now()}-${Math.random().toString(16).slice(2)}`
+        }))
+      };
+      activePlanId = id;
+      renderAll();
+      saveState();
+    });
+
+    deletePlanBtn.addEventListener("click", () => {
+      const keys = Object.keys(plans);
+      if (keys.length <= 1) {
+        alert("至少需要保留一個行程版本。");
+        return;
+      }
+      const current = getActivePlan();
+      const ok = confirm(`確定要刪除「${current.name}」嗎？`);
+      if (!ok) return;
+      delete plans[activePlanId];
+      activePlanId = Object.keys(plans)[0];
+      renderAll();
+      saveState();
+    });
+
+    applyDatesBtn.addEventListener("click", () => {
+      const nextDays = makeDays(startDateInput.value, endDateInput.value);
+      if (nextDays.length === 0) {
+        alert("日期設定無效。");
+        return;
+      }
+      days = nextDays;
+
+      const validDays = new Set(days.map(day => day.id));
+      Object.values(plans).forEach(plan => {
+        plan.events = (plan.events || []).filter(event => validDays.has(event.day));
+      });
+
+      renderAll();
+      saveState();
+    });
+
+    addCategoryBtn.addEventListener("click", addCustomCategory);
+    newCategoryNameInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") addCustomCategory();
+    });
+
+    addAttractionBtn.addEventListener("click", async () => {
+      const title = newTitleInput.value.trim();
+      if (!title) {
+        alert("請先輸入名稱。");
+        newTitleInput.focus();
+        return;
+      }
+      const durationMinutes = readNewDurationMinutes();
+      const duration = durationMinutes / 60;
+      const item = {
+        id: createAttractionId(title),
+        title,
+        duration,
+        durationMinutes,
+        category: newCategoryInput.value || "city",
+        suggestedDay: "可由選項池直接加入",
+        suggestedTime: "請在卡片上選擇日期與時間",
+        note: newNoteInput.value.trim() || "使用者新增的自訂選項。",
+        isCustom: true,
+      };
+      customAttractions.push(item);
+
+      if (addDirectlyCheckbox.checked) {
+        const targetDay = newScheduleDaySelect.value || days[0]?.id;
+        const startMinute = Number(newScheduleTimeSelect.value || TIME_START_MIN);
+        const normalizedStart = normalizeMinute(startMinute);
+        const durationMinutes = clampDurationMinutes({ startMinute: normalizedStart }, getItemDurationMinutes(item));
+        setActiveEvents([...(getActiveEvents() || []), {
+          id: `e-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          attractionId: item.id,
+          day: targetDay,
+          startMinute: normalizedStart,
+          hour: Math.floor(normalizedStart / 60),
+          minute: normalizedStart % 60,
+          durationMinutes,
+          duration: durationMinutes / 60,
+        }]);
+      }
+
+      newTitleInput.value = "";
+      newDurationHourInput.value = "2";
+      newDurationMinuteInput.value = "0";
+      newNoteInput.value = "";
+      addDirectlyCheckbox.checked = false;
+      activeFilter = item.category;
+      renderAll();
+      try {
+        await saveState();
+      } catch (err) {
+        console.error("Custom attraction save failed", err);
+        customAttractions = customAttractions.filter(x => x.id !== item.id);
+        Object.values(plans).forEach(plan => {
+          plan.events = (plan.events || []).filter(event => event.attractionId !== item.id);
+        });
+        renderAll();
+        saveStatus.textContent = "新增選項失敗：請檢查 Firebase Rules。";
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      const current = getActivePlan();
+      const ok = confirm(`確定要重置「${current.name}」嗎？目前這個版本的安排會被覆蓋。`);
+      if (!ok) return;
+      if (activePlanId === "rainy") {
+        plans[activePlanId].events = structuredClone(DEFAULT_PLANS.rainy.events);
+      } else {
+        plans[activePlanId].events = structuredClone(DEFAULT_PLANS.main.events);
+      }
+      renderAll();
+      saveState();
+    });
+
+    modalClose.addEventListener("click", closeModal);
+    modalBackdrop.addEventListener("click", e => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") closeModal();
+    });
+
+    renderAll();
+    initRemoteState();
+  </script>
+</body>
+</html>
